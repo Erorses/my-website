@@ -1,15 +1,19 @@
+
 <!DOCTYPE html>
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>It's You 💕</title>
+
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
-    background: #050508;
+    background: #030307;
     overflow: hidden;
     font-family: Arial, sans-serif;
 }
@@ -22,24 +26,29 @@ canvas {
 
 #message {
     position: fixed;
-    bottom: 14%;
+    bottom: 13%;
+    left: 0;
     width: 100%;
     text-align: center;
     color: #ff9acb;
-    font-size: 36px;
+    font-size: clamp(28px, 6vw, 42px);
     font-weight: bold;
-    text-shadow: 0 0 12px #ff4fa3, 0 0 25px #ff168a;
+    text-shadow: 0 0 12px #ff4fa3, 0 0 28px #ff168a;
     opacity: 0;
-    transition: opacity 1.5s;
+    transform: translateY(20px);
+    transition: 1.5s;
+    pointer-events: none;
 }
 
 #hint {
     position: fixed;
     bottom: 7%;
+    left: 0;
     width: 100%;
     text-align: center;
     color: #aaa;
     font-size: 14px;
+    pointer-events: none;
 }
 
 #again {
@@ -47,19 +56,31 @@ canvas {
     bottom: 2%;
     left: 50%;
     transform: translateX(-50%);
-    padding: 10px 22px;
-    border: 1px solid #ff5da8;
-    border-radius: 20px;
+    padding: 10px 24px;
+    border: 1px solid #ff69ad;
+    border-radius: 25px;
     background: #160b16;
     color: #ff9acb;
+    cursor: pointer;
     opacity: 0;
+    transition: .5s;
 }
 
+#again.show {
+    opacity: 1;
+}
+
+#message.show {
+    opacity: 1;
+    transform: translateY(0);
+}
 </style>
 </head>
+
 <body>
 
 <canvas id="canvas"></canvas>
+
 <div id="message">It's You 💕</div>
 <div id="hint">Натисни на подарунок</div>
 <button id="again" onclick="resetScene()">Повторити</button>
@@ -75,17 +96,21 @@ const again = document.getElementById("again");
 let W, H;
 let particles = [];
 let opened = false;
-let animationStarted = false;
+let clickArea = false;
+let animationId;
 
 function resize() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
-    if (!animationStarted) resetScene();
+
+    if (particles.length > 0) {
+        resetScene();
+    }
 }
 
 window.addEventListener("resize", resize);
 
-function makeShape(type) {
+function createShape(type) {
     const temp = document.createElement("canvas");
     temp.width = W;
     temp.height = H;
@@ -95,120 +120,188 @@ function makeShape(type) {
     const y = H / 2;
 
     if (type === "gift") {
-        const w = Math.min(190, W * .48);
+        const w = Math.min(190, W * 0.48);
         const h = 125;
 
-        c.fillStyle = "#ed003d";
-        c.fillRect(x-w/2, y-h/2, w, h);
+        // Коробка
+        c.fillStyle = "#e6003c";
+        c.shadowColor = "#ff174f";
+        c.shadowBlur = 25;
+        c.fillRect(x - w/2, y - h/2, w, h);
 
+        // Стрічка
+        c.shadowBlur = 0;
         c.fillStyle = "#ffdf00";
-        c.fillRect(x-14, y-h/2, 28, h);
+        c.fillRect(x - 14, y - h/2, 28, h);
 
-        c.fillStyle = "#f5144c";
-        c.fillRect(x-w/2-10, y-h/2-25, w+20, 30);
+        // Кришка
+        c.fillStyle = "#fa174e";
+        c.shadowColor = "#ff174f";
+        c.shadowBlur = 20;
+        c.fillRect(x - w/2 - 10, y - h/2 - 25, w + 20, 30);
 
+        // Стрічка на кришці
+        c.shadowBlur = 0;
         c.fillStyle = "#ffdf00";
-        c.fillRect(x-14, y-h/2-25, 28, 30);
+        c.fillRect(x - 14, y - h/2 - 25, 28, 30);
 
+        // Бант
         c.strokeStyle = "#ffdf00";
         c.lineWidth = 10;
 
         c.beginPath();
-        c.ellipse(x-20, y-h/2-43, 22, 13, -.5, 0, Math.PI*2);
+        c.ellipse(x - 20, y - h/2 - 43, 22, 13, -.5, 0, Math.PI*2);
         c.stroke();
 
         c.beginPath();
-        c.ellipse(x+20, y-h/2-43, 22, 13, .5, 0, Math.PI*2);
+        c.ellipse(x + 20, y - h/2 - 43, 22, 13, .5, 0, Math.PI*2);
         c.stroke();
 
         c.fillStyle = "#ffdf00";
         c.beginPath();
-        c.arc(x, y-h/2-43, 9, 0, Math.PI*2);
+        c.arc(x, y - h/2 - 43, 9, 0, Math.PI*2);
         c.fill();
     }
 
     if (type === "flowers") {
-        const positions = [
-            {x:x-75, y:y-65, s:.9},
-            {x:x, y:y-105, s:1.1},
-            {x:x+75, y:y-55, s:.9}
+        const tieX = x;
+        const tieY = y + 155;
+
+        const flowers = [
+            { x: x - 82, y: y - 75, s: 0.9 },
+            { x: x,      y: y - 120, s: 1.08 },
+            { x: x + 82, y: y - 75, s: 0.9 }
         ];
 
-        positions.forEach((f) => {
-            const fx = f.x;
-            const fy = f.y;
-            const s = f.s;
-
-            // Стебло
-            c.strokeStyle = "#38c86a";
+        // Спочатку малюємо стебла
+        flowers.forEach((f, index) => {
+            c.strokeStyle = "#36c96a";
             c.lineWidth = 5;
             c.lineCap = "round";
+
             c.beginPath();
-            c.moveTo(fx, fy+10);
-            c.quadraticCurveTo(fx-10, fy+75, fx, y+115);
+            c.moveTo(f.x, f.y + 12);
+            c.quadraticCurveTo(
+                f.x + (tieX - f.x) * 0.25,
+                f.y + 100,
+                tieX,
+                tieY
+            );
             c.stroke();
 
             // Листочки
             c.fillStyle = "#35b95e";
-            c.beginPath();
-            c.ellipse(fx-13, fy+65, 16, 7, -.5, 0, Math.PI*2);
-            c.fill();
 
+            c.save();
+            c.translate(f.x - 14, f.y + 65);
+            c.rotate(-0.5);
             c.beginPath();
-            c.ellipse(fx+12, fy+88, 16, 7, .5, 0, Math.PI*2);
+            c.ellipse(0, 0, 18, 7, 0, 0, Math.PI*2);
             c.fill();
+            c.restore();
 
-            // Пелюстки
-            for (let i=0; i<12; i++) {
-                const a = i*Math.PI/6;
+            c.save();
+            c.translate(
+                f.x + (tieX - f.x) * 0.48,
+                f.y + 105
+            );
+            c.rotate(0.5);
+            c.beginPath();
+            c.ellipse(0, 0, 17, 7, 0, 0, Math.PI*2);
+            c.fill();
+            c.restore();
+        });
+
+        // Квіти
+        flowers.forEach(f => {
+            for (let i = 0; i < 12; i++) {
+                const angle = i * Math.PI / 6;
+
                 c.save();
-                c.translate(fx, fy);
-                c.rotate(a);
-                c.fillStyle = "#fff";
+                c.translate(f.x, f.y);
+                c.rotate(angle);
+
+                c.fillStyle = "#ffffff";
+                c.shadowColor = "#ffffff";
+                c.shadowBlur = 9;
+
                 c.beginPath();
-                c.ellipse(0, -22*s, 8*s, 16*s, 0, 0, Math.PI*2);
+                c.ellipse(
+                    0, -22 * f.s,
+                    8 * f.s, 16 * f.s,
+                    0, 0, Math.PI*2
+                );
                 c.fill();
+
                 c.restore();
             }
 
             // Серединка
+            c.shadowBlur = 12;
+            c.shadowColor = "#ffdf00";
             c.fillStyle = "#ffdf00";
+
             c.beginPath();
-            c.arc(fx, fy, 10*s, 0, Math.PI*2);
+            c.arc(f.x, f.y, 10 * f.s, 0, Math.PI*2);
             c.fill();
+
+            c.shadowBlur = 0;
         });
+
+        // Спільна стрічка букета
+        c.strokeStyle = "#ffcf45";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(tieX - 13, tieY - 5);
+        c.lineTo(tieX + 13, tieY - 5);
+        c.stroke();
+
+        // Кінчики стрічки
+        c.beginPath();
+        c.moveTo(tieX - 10, tieY - 5);
+        c.lineTo(tieX - 18, tieY + 13);
+        c.lineTo(tieX - 3, tieY + 10);
+        c.stroke();
+
+        c.beginPath();
+        c.moveTo(tieX + 10, tieY - 5);
+        c.lineTo(tieX + 18, tieY + 13);
+        c.lineTo(tieX + 3, tieY + 10);
+        c.stroke();
     }
 
     const image = c.getImageData(0, 0, W, H);
     const data = image.data;
-    const result = [];
+    const targets = [];
 
-    for (let py=0; py<H; py+=4) {
-        for (let px=0; px<W; px+=4) {
-            const i = (py*W+px)*4;
-            if (data[i+3] > 100) {
-                result.push({
-                    x:px,
-                    y:py,
-                    color:`rgb(${data[i]},${data[i+1]},${data[i+2]})`
+    // Беремо пікселі майбутньої фігури
+    for (let py = 0; py < H; py += 4) {
+        for (let px = 0; px < W; px += 4) {
+            const i = (py * W + px) * 4;
+
+            if (data[i + 3] > 100) {
+                targets.push({
+                    x: px,
+                    y: py,
+                    color: `rgb(${data[i]},${data[i+1]},${data[i+2]})`
                 });
             }
         }
     }
 
-    return result;
+    return targets;
 }
 
-function setShape(type, scatter=false) {
-    const targets = makeShape(type);
+function setShape(type, scattered = false) {
+    const targets = createShape(type);
 
     particles = targets.map(t => ({
-        x: scatter ? Math.random()*W : W/2+(Math.random()-.5)*W,
-        y: scatter ? Math.random()*H : H/2+(Math.random()-.5)*H,
-        tx:t.x,
-        ty:t.y,
-        color:t.color,
-        size:1.5+Math.random()*1.5
+        x: scattered ? Math.random() * W : W/2 + (Math.random()-.5)*W,
+        y: scattered ? Math.random() * H : H/2 + (Math.random()-.5)*H,
+        tx: t.x,
+        ty: t.y,
+        color: t.color,
+        size: 1.5 + Math.random() * 1.5
     }));
 }
 
@@ -216,8 +309,8 @@ function draw() {
     ctx.clearRect(0, 0, W, H);
 
     particles.forEach(p => {
-        p.x += (p.tx-p.x)*.075;
-        p.y += (p.ty-p.y)*.075;
+        p.x += (p.tx - p.x) * 0.065;
+        p.y += (p.ty - p.y) * 0.065;
 
         ctx.fillStyle = p.color;
         ctx.shadowColor = p.color;
@@ -229,43 +322,54 @@ function draw() {
     });
 
     ctx.shadowBlur = 0;
-    requestAnimationFrame(draw);
+    animationId = requestAnimationFrame(draw);
 }
 
 function openGift() {
     if (opened) return;
-    opened = true;
 
+    // Перевірка, чи натиснули на подарунок
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    if (
+        Math.abs(x - W/2) > Math.min(120, W * 0.45) ||
+        Math.abs(y - H/2) > 120
+    ) return;
+
+    opened = true;
     hint.style.opacity = "0";
 
-    // Спочатку розліт частинок
+    // Частинки розлітаються
     particles.forEach(p => {
-        p.tx = Math.random()*W;
-        p.ty = Math.random()*H;
+        p.tx = Math.random() * W;
+        p.ty = Math.random() * H;
     });
 
-    // Потім збираємо ромашки
+    // Збирається букет
     setTimeout(() => {
         setShape("flowers", true);
-    }, 900);
+    }, 850);
 
+    // З'являється напис
     setTimeout(() => {
-        message.style.opacity = "1";
-        again.style.opacity = "1";
-    }, 3500);
+        message.classList.add("show");
+        again.classList.add("show");
+    }, 4000);
 }
 
 function resetScene() {
     opened = false;
-    message.style.opacity = "0";
-    again.style.opacity = "0";
+    message.classList.remove("show");
+    again.classList.remove("show");
     hint.style.opacity = "1";
+
     setShape("gift", false);
 }
 
 resize();
 resetScene();
-animationStarted = true;
 draw();
 
 canvas.addEventListener("click", openGift);
